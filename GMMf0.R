@@ -2,6 +2,71 @@
 #### written by Hiroshi C. Ito 2025.06.28 
 
 
+select_model <- function(dis,method="AIC",rho=1.0,both_side=0){
+        eig0=cmdscale(dis,k=2,eig=T)$eig;
+        neig=length(eig0);
+        m4=0;
+        if(both_side == -1)m4=mean(eig0);
+        ##lis4=(as.integer(neig*0.25)):(as.integer(neig*0.75));
+        ##m4=mean(eig0[lis4]);
+        
+        lis0= 1:neig;
+            
+        if(both_side!=0){
+            lis0=order(-abs(eig0-m4));
+        }
+        
+        eig=eig0[lis0];
+        AICs=rep(0,neig%/%2);
+        BICs=AICs;
+              
+      
+        for(i in 1:length(AICs)){
+
+            buf=eig[(i):neig];
+            sd0=sd(buf);
+            m0=mean(buf);
+            nb=length(buf);
+
+            pr <- function(x){
+                v=dnorm(x,m0,sd0)*nb/neig;
+                                
+                if(rho>0){                
+                    pp=neig*(exp(2.0)-1)*exp(-qnorm(rho/neig,lower.tail=FALSE)^2/2);
+                    if(i>1)v=v+(1/neig)*sum(dnorm(x,eig[1:(i-1)],sd0/(pp)))
+                }else{ 
+                    if(i>1)v=v+(1/neig)*sum(dnorm(x,eig[1:(i-1)],(max(buf)-min(buf))/(nb-1)))
+                }
+                
+                return(v);
+            }
+
+            l=0;
+            for(k in 1:length(eig))l=l+log(pr(eig[k]));
+            
+            BICs[i]=-2*l+log(neig)+(i)*log(neig)*(i>1);
+            AICs[i]=-2*l+2*2 + 2*(i-1);
+
+            val=AICs;
+            if(method=="BIC")val=BICs;
+        }
+        
+        
+        dd=seq(1,length(val))-1;
+        
+        eig_sign=sign(eig-m4);
+        if(both_side==0)eig_sign=eig_sign*0+1;
+
+        minAIC=min(val[eig_sign[1:length(val)]>0]);
+        dimAICmin0=dd[which.min((val-minAIC)^2)];
+        dimAICmin=dimAICmin0-sum(eig_sign[1:dimAICmin0]<0);
+
+        return(list(value=val,d=dd,AICs=AICs,BICs=BICs,dimAICmin=dimAICmin,dimAICmin0=dimAICmin0,eig_sign=eig_sign,minAIC=minAIC,eig=eig0));
+}
+
+
+
+
 erpr1 <- function(z,ci,cidu,i,j){
       ##      pp11=(z[ci==i,cidu==i,drop=F]);
           pp11=(z[ci==i,,drop=F]);
